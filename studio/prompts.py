@@ -46,14 +46,14 @@ each piece of feedback and answer any [Q: ...] questions from the script edits.
 Finish by replying with a one-paragraph summary."""
 
 
-def details_draft(version: int, folder: Path, video_folder: str, feedback: str | None) -> str:
-    fb = f"\nReviewer feedback on your previous upload details:\n{feedback}\n" if feedback else ""
-    return f"""The video is approved (final files in {video_folder}). Now prepare the upload details.
+def upload_draft(version: int, folder: Path, video_folder: str, feedback: str | None) -> str:
+    fb = f"\nReviewer feedback on your previous upload draft:\n{feedback}\n" if feedback else ""
+    return f"""The video is approved (final files in {video_folder}). Now prepare the upload draft.
 Follow the thumbnail and upload guides in {TOOLS_DIR}/docs.
 {fb}
-Make upload-details draft v{version} in this folder: {folder}
+Make upload draft v{version} in this folder: {folder}
 It must contain:
   - thumbnail.png  : under 2MB
-  - details.json   : {{"title": str, "description": str, "tags": [str], "hashtags": [str]}}
+  - upload.json    : {{"title": str, "description": str, "tags": [str], "hashtags": [str]}}
   - notes.md       : your reasoning, open questions
 Finish by replying with a one-paragraph summary."""

@@ -29,13 +29,13 @@ def not_wired_upload(conn, upload_row):
 
 
 def create_app(*, db_path=None, checkpoint_path=None, media_root=None, runner=None,
-               upload_fn=None, max_workers: int = 2) -> FastAPI:
+               upload_fn=None, max_workers: int | None = None) -> FastAPI:
     db_path = db_path or config.DB_PATH
     media_root = Path(media_root or config.MEDIA_ROOT)
     runner = runner or ClaudeCodeRunner(add_dirs=[config.TOOLS_DIR])
     upload_fn = upload_fn or not_wired_upload
     saver = open_checkpointer(Path(checkpoint_path or config.CHECKPOINT_DB_PATH))
-    jobs = Jobs(max_workers=max_workers)
+    jobs = Jobs(max_workers=max_workers if max_workers is not None else config.MAX_WORKERS)
 
     app = FastAPI(title="Content pipeline")
     app.state.jobs = jobs
@@ -108,7 +108,7 @@ def create_app(*, db_path=None, checkpoint_path=None, media_root=None, runner=No
                       error=jobs.error(idea_id),
                       pending=None if working else pipeline(conn).pending(idea_id),
                       video_drafts=repo.list_drafts(conn, "video_drafts", idea_id),
-                      details_drafts=repo.list_drafts(conn, "details_drafts", idea_id),
+                      upload_drafts=repo.list_drafts(conn, "upload_drafts", idea_id),
                       upload=repo.get_upload_for_idea(conn, idea_id),
                       agent=repo.get_agent(conn, idea["worker_agent_id"]) if idea["worker_agent_id"] else None)
 
@@ -168,12 +168,12 @@ def create_app(*, db_path=None, checkpoint_path=None, media_root=None, runner=No
             draft = repo.get_draft(conn, "video_drafts", pending["draft_id"])
             return render(request, "review_video.html", idea=idea, draft=draft,
                           script=Path(draft["script_path"]).read_text())
-        if pending["type"] == "details_review":
-            draft = repo.get_draft(conn, "details_drafts", pending["draft_id"])
-            return render(request, "review_details.html", idea=idea, draft=draft)
+        if pending["type"] == "upload_review":
+            draft = repo.get_draft(conn, "upload_drafts", pending["draft_id"])
+            return render(request, "review_upload.html", idea=idea, draft=draft)
         video = repo.get_draft(conn, "video_drafts", pending["video_draft_id"])
-        details = repo.get_draft(conn, "details_drafts", pending["details_draft_id"])
-        return render(request, "confirm_upload.html", idea=idea, video=video, details=details)
+        upload_draft = repo.get_draft(conn, "upload_drafts", pending["upload_draft_id"])
+        return render(request, "confirm_upload.html", idea=idea, video=video, upload_draft=upload_draft)
 
     @app.post("/ideas/{idea_id}/review")
     def submit_review(idea_id: int, action: str = Form(...), feedback: str = Form(""),

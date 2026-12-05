@@ -32,6 +32,8 @@ class RunResult:
     text: str
     is_error: bool = False
     usage: dict[str, Any] = field(default_factory=dict)
+    context_tokens: int = 0
+    context_window: int = 0
     cost_usd: float = 0.0
     permission_denials: list[Any] = field(default_factory=list)
 
@@ -65,11 +67,24 @@ class ClaudeCodeRunner:
             out = json.loads(proc.stdout)
         except json.JSONDecodeError:
             raise AgentError(f"claude exited {proc.returncode}: {proc.stderr.strip() or proc.stdout[:500]}")
+        usage = out.get("usage", {}) or {}
+        context_tokens = (
+            int(usage.get("input_tokens", 0) or 0)
+            + int(usage.get("cache_read_input_tokens", 0) or 0)
+            + int(usage.get("cache_creation_input_tokens", 0) or 0)
+        )
+        model_usage = out.get("modelUsage", {}) or {}
+        context_window = next(
+            (int(m["contextWindow"]) for m in model_usage.values() if isinstance(m, dict) and m.get("contextWindow")),
+            0,
+        )
         return RunResult(
             session_id=out["session_id"],
             text=out.get("result", ""),
             is_error=bool(out.get("is_error")),
-            usage=out.get("usage", {}),
+            usage=usage,
+            context_tokens=context_tokens,
+            context_window=context_window,
             cost_usd=out.get("total_cost_usd", 0.0),
             permission_denials=out.get("permission_denials", []),
         )

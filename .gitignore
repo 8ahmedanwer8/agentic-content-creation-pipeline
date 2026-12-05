@@ -1,7 +1,11 @@
 .venv/
 __pycache__/
 data/
+secrets/
 *.db
 .env
+.env.*
+!.env.example
 client_secret.json
 token.json
+cookies.txt

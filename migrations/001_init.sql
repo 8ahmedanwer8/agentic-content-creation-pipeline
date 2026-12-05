@@ -8,6 +8,8 @@ CREATE TABLE agents (
     replaces_agent_id INTEGER REFERENCES agents(id),
     status            TEXT NOT NULL DEFAULT 'idle'
                       CHECK (status IN ('idle', 'working', 'waiting_on_you', 'retired')),
+    context_tokens    INTEGER NOT NULL DEFAULT 0,
+    context_window    INTEGER NOT NULL DEFAULT 0,
     created_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
     last_active_at    TEXT
 );
@@ -25,7 +27,7 @@ CREATE TABLE ideas (
     worker_agent_id INTEGER REFERENCES agents(id),
     status          TEXT NOT NULL DEFAULT 'new'
                     CHECK (status IN ('new', 'video_in_progress', 'video_review',
-                                      'details_in_progress', 'details_review',
+                                      'upload_in_progress', 'upload_review',
                                       'uploading', 'uploaded', 'paused', 'rejected')),
     paused_from     TEXT,                         -- status to return to on resume
     created_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
@@ -50,7 +52,7 @@ CREATE TABLE video_drafts (
     UNIQUE (idea_id, version)
 );
 
-CREATE TABLE details_drafts (
+CREATE TABLE upload_drafts (
     id             INTEGER PRIMARY KEY,
     idea_id        INTEGER NOT NULL REFERENCES ideas(id),
     video_draft_id INTEGER NOT NULL REFERENCES video_drafts(id),
@@ -74,7 +76,7 @@ CREATE TABLE uploads (
     id               INTEGER PRIMARY KEY,
     idea_id          INTEGER NOT NULL REFERENCES ideas(id),
     video_draft_id   INTEGER NOT NULL REFERENCES video_drafts(id),
-    details_draft_id INTEGER NOT NULL REFERENCES details_drafts(id),
+    upload_draft_id  INTEGER NOT NULL REFERENCES upload_drafts(id),
     publish_at       TEXT,                        -- null = publish immediately
     youtube_video_id TEXT,
     status           TEXT NOT NULL DEFAULT 'queued'

@@ -3,18 +3,18 @@
 {% block content %}
 <p class="muted"><a href="/ideas/{{ idea.id }}">← {{ idea.title }}</a></p>
 <h1>Confirm upload</h1>
-<p class="muted">Video v{{ video.version }} · details v{{ details.version }}</p>
+<p class="muted">Video v{{ video.version }} · upload draft v{{ upload_draft.version }}</p>
 
 <div class="grid" style="margin-top:16px">
   <div>
     <video src="{{ media_url(video.video_path) }}" controls playsinline></video>
-    <p><img class="thumb" src="{{ media_url(details.thumbnail_path) }}" alt="Thumbnail"></p>
+    <p><img class="thumb" src="{{ media_url(upload_draft.thumbnail_path) }}" alt="Thumbnail"></p>
   </div>
   <div class="card" style="margin-top:0">
-    <label style="margin-top:0">Title</label><div><b>{{ details.title }}</b></div>
-    <label>Description</label><pre>{{ details.description }}</pre>
-    <label>Tags</label><div>{{ details.tags|join(', ') }}</div>
-    <label>Hashtags</label><div>{{ details.hashtags|join(' ') }}</div>
+    <label style="margin-top:0">Title</label><div><b>{{ upload_draft.title }}</b></div>
+    <label>Description</label><pre>{{ upload_draft.description }}</pre>
+    <label>Tags</label><div>{{ upload_draft.tags|join(', ') }}</div>
+    <label>Hashtags</label><div>{{ upload_draft.hashtags|join(' ') }}</div>
   </div>
 </div>
 

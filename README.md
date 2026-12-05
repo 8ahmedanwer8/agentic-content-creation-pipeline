@@ -27,11 +27,11 @@ This project turns that loop into a pipeline:
  │  daily)     │     └──────────────┘         │  Phase 1: VIDEO                           │
  └─────────────┘                              │   script + video draft ⇄ your feedback    │
                                               │                ── approve ──▶             │
-                                              │  Phase 2: UPLOAD DETAILS                  │
-                                              │   thumbnail, title, description, tags    │
-                                              │                ⇄ your feedback            │
-                                              │                ── approve ──▶             │
-                                              │  Confirm publish time ──▶ upload          │
+                                              │  Phase 2: UPLOAD DRAFT                  │
+                                              │   thumbnail, title, description, tags   │
+                                              │                ⇄ your feedback          │
+                                              │                ── approve ──▶           │
+                                              │  Confirm publish time ──▶ upload        │
                                               └───────────────────────────────────────────┘
 ```
 
@@ -62,19 +62,20 @@ Each agent is a **Claude Code** session run headlessly (`claude -p`). Its first 
 ideas           id, title, summary, angle, plan, sources[], origin (scout|me), my_notes,
                 scout_agent_id, worker_agent_id, status, paused_from, created_at, updated_at
 agents          id, role (scout|worker), session_id, replaces_agent_id,
-                status (idle|working|waiting_on_you|retired), created_at, last_active_at
+                status (idle|working|waiting_on_you|retired), context_tokens, context_window,
+                created_at, last_active_at
 video_drafts    id, idea_id, version, folder, script_path, video_path,
                 agent_notes, my_feedback, my_script_path, status, created_at, updated_at
-details_drafts  id, idea_id, video_draft_id, version, folder, thumbnail_path,
+upload_drafts   id, idea_id, video_draft_id, version, folder, thumbnail_path,
                 title, description, tags[], hashtags[], agent_notes, my_feedback, status, ...
-uploads         id, idea_id, video_draft_id, details_draft_id, publish_at,
+uploads         id, idea_id, video_draft_id, upload_draft_id, publish_at,
                 youtube_video_id, status (queued|uploading|processing|scheduled|live|failed), ...
 ```
 
 **Idea lifecycle.** Every change is checked against a transition table in `studio/repo.py`:
 
 ```
-new → video_in_progress ⇄ video_review → details_in_progress ⇄ details_review → uploading → uploaded
+new → video_in_progress ⇄ video_review → upload_in_progress ⇄ upload_review → uploading → uploaded
                                   (+ paused, rejected from any active state)
 ```
 
@@ -95,29 +96,28 @@ new → video_in_progress ⇄ video_review → details_in_progress ⇄ details_r
 | **Ideas** | Browse and filter ideas, add your own |
 | **Idea** | Read the plan and sources, add notes, Execute / Pause / Resume / Reject, see the draft history |
 | **Video review** | Watch the draft, read the agent's notes, edit the script, send feedback or approve |
-| **Details review** | Check the thumbnail, title, description and tags; send feedback or approve |
+| **Upload review** | Check the thumbnail, title, description and tags; send feedback or approve |
 | **Confirm upload** | Final check, pick a publish time, upload |
-| **Agents** | See every agent's role, status, current idea and age; refresh one |
+| **Agents** | See every agent's role, status, context usage, current idea and age; refresh one |
 
-Pressing **Execute** or **Send feedback** starts the agent in a background thread (at most 2 at once) and returns immediately. The page refreshes itself until the next draft is ready. If a run fails, the error is shown with a **Retry** button that re-runs the failed step from its checkpoint.
+Pressing **Execute** or **Send feedback** starts the agent in a background thread (at most 5 workers at once) and returns immediately. The page refreshes itself until the next draft is ready. If a run fails, the error is shown with a **Retry** button that re-runs the failed step from its checkpoint.
 
 ## Roadmap
 
 - [x] SQLite schema, migrations, status transition rules
 - [x] Claude Code runner (headless, resumable sessions, scoped tools)
 - [x] LangGraph idea workflow with human-in-the-loop reviews
-- [x] Web app: ideas, video/details review, confirm upload, agents
-- [x] Background agent runs with a concurrency limit, error display and retry
+- [x] Web app: ideas, video/upload draft review, confirm upload, agents (with context usage)
+- [x] Background agent runs with concurrency limit (up to 5 workers), error display and retry
+- [ ] Discovery job: scout agents (1 scheduled daily + 1 for custom ideas) using YouTube, Twitter/X (SocialData), and Reddit (Weir) APIs
 - [ ] YouTube upload (scheduled publishing, thumbnail, processing status)
-- [ ] Discovery job: scout agents that fill the idea queue daily
 - [ ] MCP server: typed tools for agents (`add_idea`, `submit_draft`, `ask_user`, …)
+- [ ] Agent skills & self-updating instructions/memory per workflow
 - [ ] Agent chat in the web app, plus questions from agents (`waiting_on_you`)
 - [ ] Usage meter and auto-pause near plan limits
-- [ ] Notifications when a draft is ready
+- [ ] Web sound notification when a draft is ready
 - [ ] RAG over past scripts, feedback and video stats
-- [ ] LLM-as-judge script evals
-- [ ] Login (OAuth) and Docker deployment
-- [ ] More idea sources: Twitter/X, Reddit
+- [ ] Login (OAuth) and Docker deployment (remote server, with Tailscale/VPN for yt-dlp)
 
 ## Project layout
 
@@ -148,4 +148,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 | Env var | Default | Purpose |
 |---|---|---|
 | `STUDIO_DATA` | `./data` | database, checkpoints and media |
+| `STUDIO_SECRETS_DIR` | `./secrets` | gitignored OAuth tokens and cookies (`client_secret.json`, `token.json`, `cookies.txt`) |
 | `STUDIO_TOOLS_DIR` | `~/coding/try-clipping` | video-making scripts and guides the worker agents use |
+| `STUDIO_MAX_WORKERS` | `5` | max concurrent worker agents |
+| `STUDIO_MAX_SCOUTS` | `2` | max concurrent scout agents (automated discovery + custom idea explorer) |

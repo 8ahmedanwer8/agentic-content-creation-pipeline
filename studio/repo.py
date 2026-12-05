@@ -15,10 +15,10 @@ NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')"
 IDEA_TRANSITIONS: dict[str, set[str]] = {
     "new": {"video_in_progress"},
     "video_in_progress": {"video_review"},
-    "video_review": {"video_in_progress", "details_in_progress"},
-    "details_in_progress": {"details_review"},
-    "details_review": {"details_in_progress", "video_in_progress", "uploading"},
-    "uploading": {"uploaded", "details_review"},
+    "video_review": {"video_in_progress", "upload_in_progress"},
+    "upload_in_progress": {"upload_review"},
+    "upload_review": {"upload_in_progress", "video_in_progress", "uploading"},
+    "uploading": {"uploaded", "upload_review"},
     "uploaded": set(),
     "rejected": set(),
     "paused": set(),  # leaving 'paused' is only allowed back to paused_from (see resume_idea)
@@ -129,12 +129,17 @@ def list_agents(conn, role: str | None = None, status: str | None = None) -> lis
     return [_row(r) for r in conn.execute(q + " ORDER BY id DESC", args)]
 
 
-def update_agent(conn, agent_id: int, *, status: str | None = None, session_id: str | None = None) -> None:
+def update_agent(conn, agent_id: int, *, status: str | None = None, session_id: str | None = None,
+                 context_tokens: int | None = None, context_window: int | None = None) -> None:
     sets, args = [f"last_active_at = {NOW}"], []
     if status:
         sets.append("status = ?"); args.append(status)
     if session_id:
         sets.append("session_id = ?"); args.append(session_id)
+    if context_tokens is not None:
+        sets.append("context_tokens = ?"); args.append(context_tokens)
+    if context_window is not None:
+        sets.append("context_window = ?"); args.append(context_window)
     with conn:
         conn.execute(f"UPDATE agents SET {', '.join(sets)} WHERE id = ?", (*args, agent_id))
 
@@ -164,8 +169,8 @@ def next_video_version(conn, idea_id: int) -> int:
     return _next_version(conn, "video_drafts", idea_id)
 
 
-def next_details_version(conn, idea_id: int) -> int:
-    return _next_version(conn, "details_drafts", idea_id)
+def next_upload_version(conn, idea_id: int) -> int:
+    return _next_version(conn, "upload_drafts", idea_id)
 
 
 def add_video_draft(conn, *, idea_id: int, version: int, folder: str, script_path: str,
@@ -179,13 +184,13 @@ def add_video_draft(conn, *, idea_id: int, version: int, folder: str, script_pat
     return cur.lastrowid
 
 
-def add_details_draft(conn, *, idea_id: int, video_draft_id: int, version: int, folder: str,
-                      thumbnail_path: str, title: str, description: str = "",
-                      tags: list[str] | None = None, hashtags: list[str] | None = None,
-                      agent_notes: str = "") -> int:
+def add_upload_draft(conn, *, idea_id: int, video_draft_id: int, version: int, folder: str,
+                     thumbnail_path: str, title: str, description: str = "",
+                     tags: list[str] | None = None, hashtags: list[str] | None = None,
+                     agent_notes: str = "") -> int:
     with conn:
         cur = conn.execute(
-            "INSERT INTO details_drafts (idea_id, video_draft_id, version, folder, thumbnail_path,"
+            "INSERT INTO upload_drafts (idea_id, video_draft_id, version, folder, thumbnail_path,"
             " title, description, tags, hashtags, agent_notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (idea_id, video_draft_id, version, folder, thumbnail_path, title, description,
              json.dumps(tags or []), json.dumps(hashtags or []), agent_notes),
@@ -194,19 +199,19 @@ def add_details_draft(conn, *, idea_id: int, video_draft_id: int, version: int, 
 
 
 def get_draft(conn, table: str, draft_id: int) -> dict[str, Any] | None:
-    assert table in {"video_drafts", "details_drafts"}
+    assert table in {"video_drafts", "upload_drafts"}
     return _row(conn.execute(f"SELECT * FROM {table} WHERE id = ?", (draft_id,)).fetchone())
 
 
 def list_drafts(conn, table: str, idea_id: int) -> list[dict[str, Any]]:
-    assert table in {"video_drafts", "details_drafts"}
+    assert table in {"video_drafts", "upload_drafts"}
     rows = conn.execute(f"SELECT * FROM {table} WHERE idea_id = ? ORDER BY version", (idea_id,))
     return [_row(r) for r in rows]
 
 
 def review_draft(conn, table: str, draft_id: int, *, status: str, feedback: str = "",
                  my_script_path: str | None = None) -> None:
-    assert table in {"video_drafts", "details_drafts"}
+    assert table in {"video_drafts", "upload_drafts"}
     assert status in {"sent_back", "approved"}
     sets, args = ["status = ?", "my_feedback = ?"], [status, feedback]
     if table == "video_drafts" and my_script_path:
@@ -218,13 +223,13 @@ def review_draft(conn, table: str, draft_id: int, *, status: str, feedback: str 
 
 # ---- uploads -----------------------------------------------------------------
 
-def add_upload(conn, *, idea_id: int, video_draft_id: int, details_draft_id: int,
+def add_upload(conn, *, idea_id: int, video_draft_id: int, upload_draft_id: int,
                publish_at: str | None) -> int:
     with conn:
         cur = conn.execute(
-            "INSERT INTO uploads (idea_id, video_draft_id, details_draft_id, publish_at)"
+            "INSERT INTO uploads (idea_id, video_draft_id, upload_draft_id, publish_at)"
             " VALUES (?, ?, ?, ?)",
-            (idea_id, video_draft_id, details_draft_id, publish_at),
+            (idea_id, video_draft_id, upload_draft_id, publish_at),
         )
     return cur.lastrowid
 

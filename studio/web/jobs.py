@@ -19,7 +19,7 @@ class Busy(RuntimeError):
 
 
 class Jobs:
-    def __init__(self, max_workers: int = 2):
+    def __init__(self, max_workers: int = 5):
         self._pool = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="agent")
         self._futures: dict[int, Future] = {}
         self._errors: dict[int, str] = {}

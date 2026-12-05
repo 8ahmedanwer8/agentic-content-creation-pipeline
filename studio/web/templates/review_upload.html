@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Review details · {{ idea.title }}{% endblock %}
+{% block title %}Review upload draft · {{ idea.title }}{% endblock %}
 {% block content %}
 <p class="muted"><a href="/ideas/{{ idea.id }}">← {{ idea.title }}</a></p>
-<h1>Upload details v{{ draft.version }}</h1>
+<h1>Upload draft v{{ draft.version }}</h1>
 
 <div class="grid" style="margin-top:16px">
   <div><img class="thumb" src="{{ media_url(draft.thumbnail_path) }}" alt="Thumbnail"></div>
@@ -20,7 +20,7 @@
   <textarea name="feedback" placeholder="Title, description, tags, thumbnail: what should change?"></textarea>
   <p class="row">
     <button name="action" value="feedback">Send feedback</button>
-    <button name="action" value="approve" class="primary">Approve details</button>
+    <button name="action" value="approve" class="primary">Approve upload draft</button>
   </p>
 </form>
 {% endblock %}

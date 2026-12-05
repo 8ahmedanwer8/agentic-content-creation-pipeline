@@ -21,15 +21,15 @@ class FakeRunner:
     def run(self, prompt, *, cwd, session_id=None):
         self.calls.append({"prompt": prompt, "session_id": session_id})
         folder = Path(next(line.split("folder: ")[1] for line in prompt.splitlines() if "folder: " in line))
-        if "upload details" in prompt:
+        if "upload draft" in prompt:
             (folder / "thumbnail.png").write_bytes(b"png")
-            (folder / "details.json").write_text(json.dumps(
+            (folder / "upload.json").write_text(json.dumps(
                 {"title": "Title", "description": "Desc", "tags": ["gta6"], "hashtags": ["#gta6"]}))
         else:
             (folder / "script.md").write_text(f"script for {folder.name}\nline two\n")
             (folder / "video.mp4").write_bytes(b"mp4")
         (folder / "notes.md").write_text(f"notes for {folder.name}")
-        return RunResult(session_id="sess-1", text="done")
+        return RunResult(session_id="sess-1", text="done", context_tokens=50_000, context_window=1_000_000)
 
 
 @pytest.fixture
@@ -56,6 +56,7 @@ def test_full_flow(setup):
     assert repo.get_idea(conn, idea_id)["status"] == "video_review"
     agent = repo.get_agent(conn, repo.get_idea(conn, idea_id)["worker_agent_id"])
     assert agent["status"] == "waiting_on_you" and agent["session_id"] == "sess-1"
+    assert agent["context_tokens"] == 50_000 and agent["context_window"] == 1_000_000
 
     # Send v1 back with a script edit; v2 should get the diff and resume the same session.
     v1 = repo.get_draft(conn, "video_drafts", pending["draft_id"])
@@ -72,11 +73,11 @@ def test_full_flow(setup):
     assert v2["version"] == 2 and v2["agent_notes"] == "notes for v2"
 
     pending = pipe.respond(idea_id, {"action": "approve"})
-    assert pending["type"] == "details_review"
+    assert pending["type"] == "upload_review"
     pending = pipe.respond(idea_id, {"action": "feedback", "feedback": "shorter title"})
-    assert pending["type"] == "details_review"
-    d2 = repo.get_draft(conn, "details_drafts", pending["draft_id"])
-    assert d2["version"] == 2 and d2["video_draft_id"] == v2["id"] and d2["tags"] == ["gta6"]
+    assert pending["type"] == "upload_review"
+    u2 = repo.get_draft(conn, "upload_drafts", pending["draft_id"])
+    assert u2["version"] == 2 and u2["video_draft_id"] == v2["id"] and u2["tags"] == ["gta6"]
 
     pending = pipe.respond(idea_id, {"action": "approve"})
     assert pending["type"] == "confirm_upload"
@@ -85,7 +86,7 @@ def test_full_flow(setup):
     assert repo.get_idea(conn, idea_id)["status"] == "uploaded"
     up = repo.get_upload_for_idea(conn, idea_id)
     assert up["status"] == "scheduled" and up["youtube_video_id"] == "yt123"
-    assert up["video_draft_id"] == v2["id"] and up["details_draft_id"] == d2["id"]
+    assert up["video_draft_id"] == v2["id"] and up["upload_draft_id"] == u2["id"]
     assert len(uploads) == 1
 
 
@@ -98,7 +99,7 @@ def test_survives_restart(setup):
     saver2 = SqliteSaver(sqlite3.connect(tmp / "cp.db", check_same_thread=False))
     pipe2 = Pipeline(conn, runner, lambda c, u: None, saver2, media_root=tmp / "media")
     assert pipe2.pending(idea_id)["type"] == "video_review"
-    assert pipe2.respond(idea_id, {"action": "approve"})["type"] == "details_review"
+    assert pipe2.respond(idea_id, {"action": "approve"})["type"] == "upload_review"
 
 
 def test_invalid_transitions(setup):

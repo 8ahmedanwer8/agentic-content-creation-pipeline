@@ -1,9 +1,9 @@
 """The per-idea workflow, as a LangGraph graph.
 
     make_video_draft -> video_review --feedback--> make_video_draft
-                                     --approve---> make_details_draft -> details_review
-    details_review --feedback--> make_details_draft
-                   --approve---> confirm_upload -> upload -> END
+                                     --approve---> make_upload_draft -> upload_review
+    upload_review --feedback--> make_upload_draft
+                  --approve---> confirm_upload -> upload -> END
 
 Review steps call interrupt(): the graph pauses (state saved in the SQLite
 checkpointer) until the web app resumes it with the user's decision. Each idea
@@ -34,7 +34,7 @@ UploadFn = Callable[..., "str | None"]
 class IdeaState(TypedDict, total=False):
     idea_id: int
     video_draft_id: int
-    details_draft_id: int
+    upload_draft_id: int
     feedback: str | None
     script_diff: str | None
     last_action: Literal["approve", "feedback"]
@@ -75,7 +75,11 @@ def build_graph(conn, runner: AgentRunner, upload_fn: UploadFn, checkpointer, me
         except Exception:
             repo.update_agent(conn, agent_id, status="idle")
             raise
-        repo.update_agent(conn, agent_id, status="waiting_on_you", session_id=result.session_id)
+        repo.update_agent(
+            conn, agent_id, status="waiting_on_you", session_id=result.session_id,
+            context_tokens=result.context_tokens if result.context_tokens else None,
+            context_window=result.context_window if result.context_window else None,
+        )
         if result.is_error:
             raise AgentError(f"agent {agent_id} run failed: {result.text[:500]}")
         return result.text
@@ -117,44 +121,44 @@ def build_graph(conn, runner: AgentRunner, upload_fn: UploadFn, checkpointer, me
         return {"last_action": "feedback", "feedback": decision.get("feedback", ""),
                 "script_diff": _script_diff(draft["script_path"], edited)}
 
-    def make_details_draft(state: IdeaState) -> IdeaState:
+    def make_upload_draft(state: IdeaState) -> IdeaState:
         idea_id = state["idea_id"]
-        repo.set_idea_status(conn, idea_id, "details_in_progress")
+        repo.set_idea_status(conn, idea_id, "upload_in_progress")
         idea = repo.get_idea(conn, idea_id)
         video = repo.get_draft(conn, "video_drafts", state["video_draft_id"])
-        version = repo.next_details_version(conn, idea_id)
-        folder = media_root / f"idea-{idea_id}" / "details" / f"v{version}"
+        version = repo.next_upload_version(conn, idea_id)
+        folder = media_root / f"idea-{idea_id}" / "upload" / f"v{version}"
         folder.mkdir(parents=True, exist_ok=True)
-        reply = run_worker(idea, prompts.details_draft(version, folder, video["folder"],
-                                                       state.get("feedback")))
+        reply = run_worker(idea, prompts.upload_draft(version, folder, video["folder"],
+                                                      state.get("feedback")))
 
-        thumb, details_file = folder / "thumbnail.png", folder / "details.json"
-        missing = [p.name for p in (thumb, details_file) if not p.exists()]
+        thumb, meta_file = folder / "thumbnail.png", folder / "upload.json"
+        missing = [p.name for p in (thumb, meta_file) if not p.exists()]
         if missing:
-            raise AgentError(f"idea {idea_id} details v{version}: agent didn't produce {missing}")
-        details = json.loads(details_file.read_text())
-        draft_id = repo.add_details_draft(
+            raise AgentError(f"idea {idea_id} upload draft v{version}: agent didn't produce {missing}")
+        meta = json.loads(meta_file.read_text())
+        draft_id = repo.add_upload_draft(
             conn, idea_id=idea_id, video_draft_id=video["id"], version=version, folder=str(folder),
-            thumbnail_path=str(thumb), title=details["title"],
-            description=details.get("description", ""), tags=details.get("tags", []),
-            hashtags=details.get("hashtags", []), agent_notes=_read(folder / "notes.md", reply))
-        repo.set_idea_status(conn, idea_id, "details_review")
-        return {"details_draft_id": draft_id, "feedback": None}
+            thumbnail_path=str(thumb), title=meta["title"],
+            description=meta.get("description", ""), tags=meta.get("tags", []),
+            hashtags=meta.get("hashtags", []), agent_notes=_read(folder / "notes.md", reply))
+        repo.set_idea_status(conn, idea_id, "upload_review")
+        return {"upload_draft_id": draft_id, "feedback": None}
 
-    def details_review(state: IdeaState) -> IdeaState:
-        draft_id = state["details_draft_id"]
-        decision = interrupt({"type": "details_review", "idea_id": state["idea_id"], "draft_id": draft_id})
+    def upload_review(state: IdeaState) -> IdeaState:
+        draft_id = state["upload_draft_id"]
+        decision = interrupt({"type": "upload_review", "idea_id": state["idea_id"], "draft_id": draft_id})
         if decision["action"] == "approve":
-            repo.review_draft(conn, "details_drafts", draft_id, status="approved")
+            repo.review_draft(conn, "upload_drafts", draft_id, status="approved")
             return {"last_action": "approve"}
-        repo.review_draft(conn, "details_drafts", draft_id, status="sent_back",
+        repo.review_draft(conn, "upload_drafts", draft_id, status="sent_back",
                           feedback=decision.get("feedback", ""))
         return {"last_action": "feedback", "feedback": decision.get("feedback", "")}
 
     def confirm_upload(state: IdeaState) -> IdeaState:
         decision = interrupt({"type": "confirm_upload", "idea_id": state["idea_id"],
                               "video_draft_id": state["video_draft_id"],
-                              "details_draft_id": state["details_draft_id"]})
+                              "upload_draft_id": state["upload_draft_id"]})
         return {"publish_at": decision.get("publish_at")}
 
     def upload(state: IdeaState) -> IdeaState:
@@ -163,7 +167,7 @@ def build_graph(conn, runner: AgentRunner, upload_fn: UploadFn, checkpointer, me
         existing = repo.get_upload_for_idea(conn, idea_id)
         upload_id = existing["id"] if existing else repo.add_upload(
             conn, idea_id=idea_id, video_draft_id=state["video_draft_id"],
-            details_draft_id=state["details_draft_id"], publish_at=state.get("publish_at"))
+            upload_draft_id=state["upload_draft_id"], publish_at=state.get("publish_at"))
         video_id = upload_fn(conn, repo.get_upload_for_idea(conn, idea_id))
         if video_id:
             status = "scheduled" if state.get("publish_at") else "live"
@@ -177,18 +181,18 @@ def build_graph(conn, runner: AgentRunner, upload_fn: UploadFn, checkpointer, me
     g = StateGraph(IdeaState)
     g.add_node("make_video_draft", make_video_draft)
     g.add_node("video_review", video_review)
-    g.add_node("make_details_draft", make_details_draft)
-    g.add_node("details_review", details_review)
+    g.add_node("make_upload_draft", make_upload_draft)
+    g.add_node("upload_review", upload_review)
     g.add_node("confirm_upload", confirm_upload)
     g.add_node("upload", upload)
 
     g.add_edge(START, "make_video_draft")
     g.add_edge("make_video_draft", "video_review")
-    g.add_conditional_edges("video_review", after_review("make_details_draft", "make_video_draft"),
-                            ["make_details_draft", "make_video_draft"])
-    g.add_edge("make_details_draft", "details_review")
-    g.add_conditional_edges("details_review", after_review("confirm_upload", "make_details_draft"),
-                            ["confirm_upload", "make_details_draft"])
+    g.add_conditional_edges("video_review", after_review("make_upload_draft", "make_video_draft"),
+                            ["make_upload_draft", "make_video_draft"])
+    g.add_edge("make_upload_draft", "upload_review")
+    g.add_conditional_edges("upload_review", after_review("confirm_upload", "make_upload_draft"),
+                            ["confirm_upload", "make_upload_draft"])
     g.add_edge("confirm_upload", "upload")
     g.add_edge("upload", END)
     return g.compile(checkpointer=checkpointer)

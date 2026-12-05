@@ -50,7 +50,7 @@ def test_click_through(client):
     assert v1["status"] == "sent_back" and v1["my_script_path"].endswith("my_script.md")
 
     post(client, f"/ideas/{idea['id']}/review", action="approve")
-    assert "Upload details v1" in client.get(f"/ideas/{idea['id']}/review").text
+    assert "Upload draft v1" in client.get(f"/ideas/{idea['id']}/review").text
     post(client, f"/ideas/{idea['id']}/review", action="approve")
     assert "Confirm upload" in client.get(f"/ideas/{idea['id']}/review").text
     post(client, f"/ideas/{idea['id']}/review", action="upload", publish_at="2026-12-10T12:00")
@@ -58,7 +58,8 @@ def test_click_through(client):
     assert repo.get_idea(client.conn, idea["id"])["status"] == "uploaded"
     assert client.uploads[0]["publish_at"].endswith("Z")
     assert "youtu.be/yt999" in client.get(f"/ideas/{idea['id']}").text
-    assert "Highest point" in client.get("/agents").text
+    agents_html = client.get("/agents").text
+    assert "Highest point" in agents_html and "50k / 1000k (5%)" in agents_html
 
 
 def test_guards(client):

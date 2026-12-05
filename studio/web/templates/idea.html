@@ -7,7 +7,7 @@
 <div class="row">
   <span class="pill {{ idea.status }}">{{ idea.status }}</span>
   <span class="muted">#{{ idea.id }} · from {{ idea.origin }} · created {{ idea.created_at[:16].replace('T', ' ') }}</span>
-  {% if agent %}<span class="muted">· worker <a href="/agents">#{{ agent.id }}</a> <span class="pill {{ agent.status }}">{{ agent.status }}</span></span>{% endif %}
+  {% if agent %}<span class="muted">· worker <a href="/agents">#{{ agent.id }}</a> <span class="pill {{ agent.status }}">{{ agent.status }}</span>{% if agent.context_window %} · {{ (agent.context_tokens * 100 // agent.context_window) }}% ctx{% endif %}</span>{% endif %}
 </div>
 
 {% if working %}
@@ -20,7 +20,7 @@
   <div class="banner wait">
     Waiting on you:
     {% if pending.type == 'video_review' %}<b>review the video draft</b>
-    {% elif pending.type == 'details_review' %}<b>review the upload details</b>
+    {% elif pending.type == 'upload_review' %}<b>review the upload draft</b>
     {% else %}<b>confirm the upload</b>{% endif %}
     &nbsp;<a href="/ideas/{{ idea.id }}/review"><button class="primary">Open review</button></a>
   </div>
@@ -70,11 +70,11 @@
 </table>
 {% endif %}
 
-{% if details_drafts %}
-<h2>Upload details drafts</h2>
+{% if upload_drafts %}
+<h2>Upload drafts</h2>
 <table>
   <tr><th>Version</th><th>Status</th><th>Title</th><th>My feedback</th><th></th></tr>
-  {% for d in details_drafts|reverse %}
+  {% for d in upload_drafts|reverse %}
   <tr>
     <td>v{{ d.version }}</td>
     <td><span class="pill {{ d.status }}">{{ d.status }}</span></td>
