@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Review video · {{ idea.title }}{% endblock %}
+{% block content %}
+<p class="muted"><a href="/ideas/{{ idea.id }}">← {{ idea.title }}</a></p>
+<h1>Video draft v{{ draft.version }}</h1>
+
+<div class="grid" style="margin-top:16px">
+  <div>
+    <video src="{{ media_url(draft.video_path) }}" controls playsinline></video>
+  </div>
+  <div>
+    <div class="card" style="margin-top:0">
+      <label style="margin-top:0">Agent notes</label>
+      <pre>{{ draft.agent_notes }}</pre>
+    </div>
+  </div>
+</div>
+
+<form method="post" action="/ideas/{{ idea.id }}/review" class="card">
+  <label>Script: edit it directly; add questions inline like [Q: is this right?]</label>
+  <textarea class="script" name="script">{{ script }}</textarea>
+  <label>Feedback</label>
+  <textarea name="feedback" placeholder="What should change?"></textarea>
+  <p class="row">
+    <button name="action" value="feedback">Send feedback</button>
+    <button name="action" value="approve" class="primary">Approve video</button>
+    <span class="muted">Approving ignores script edits and feedback.</span>
+  </p>
+</form>
+{% endblock %}

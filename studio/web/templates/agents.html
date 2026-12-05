@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Agents{% endblock %}
+{% block content %}
+<h1>Agents</h1>
+<table>
+  <tr><th>#</th><th>Role</th><th>Status</th><th>Working on</th><th>Created</th><th>Last active</th><th></th></tr>
+  {% for a in agents %}
+  <tr>
+    <td>{{ a.id }}{% if a.replaces_agent_id %} <span class="muted">(replaces #{{ a.replaces_agent_id }})</span>{% endif %}</td>
+    <td>{{ a.role }}</td>
+    <td><span class="pill {{ a.status }}">{{ a.status }}</span></td>
+    <td>{% if a.id in by_agent %}<a href="/ideas/{{ by_agent[a.id].id }}">{{ by_agent[a.id].title }}</a>{% endif %}</td>
+    <td class="muted">{{ a.created_at[:16].replace('T', ' ') }}</td>
+    <td class="muted">{{ (a.last_active_at or '')[:16].replace('T', ' ') }}</td>
+    <td>
+      {% if a.status not in ['retired', 'working'] %}
+      <form method="post" action="/agents/{{ a.id }}/refresh" onsubmit="return confirm('Retire this agent and start a fresh one?')"><button>Refresh</button></form>
+      {% endif %}
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="7" class="muted">No agents yet. They're created when an idea is executed.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

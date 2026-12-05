@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{% if refresh %}<meta http-equiv="refresh" content="5">{% endif %}
+<title>{% block title %}Content pipeline{% endblock %}</title>
+<style>
+  :root { --accent: #c9961a; --ink: #1d1d1f; --muted: #6b6b70; --line: #e4e4e7; --bg: #fafaf9; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+  header { background: var(--ink); padding: 10px 16px; display: flex; gap: 20px; align-items: center; }
+  header a { color: #fff; text-decoration: none; }
+  header .brand { color: var(--accent); font-weight: 700; }
+  main { max-width: 960px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 17px; margin: 24px 0 8px; }
+  a { color: #8a6400; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin: 12px 0; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; color: var(--muted); }
+  input[type=text], input[type=datetime-local], textarea { width: 100%; padding: 7px 9px; border: 1px solid #ccc; border-radius: 6px; font: inherit; }
+  textarea { min-height: 90px; }
+  textarea.script { min-height: 280px; font-family: ui-monospace, monospace; font-size: 13px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 3px; }
+  button { padding: 7px 14px; border-radius: 6px; border: 1px solid #bbb; background: #fff; font: inherit; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.danger { color: #b42318; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 12px; background: #eee; white-space: nowrap; }
+  .pill.new { background: #e0ecff; } .pill.video_review, .pill.details_review, .pill.waiting_on_you { background: #ffe9b3; }
+  .pill.video_in_progress, .pill.details_in_progress, .pill.uploading, .pill.working { background: #e6e1ff; }
+  .pill.uploaded, .pill.approved, .pill.live, .pill.scheduled { background: #d6f5dd; }
+  .pill.rejected, .pill.failed { background: #fde2e1; } .pill.paused, .pill.retired, .pill.sent_back { background: #eee; }
+  .banner { padding: 10px 14px; border-radius: 8px; margin: 12px 0; }
+  .banner.work { background: #efeaff; } .banner.wait { background: #fff4d6; } .banner.err { background: #fde2e1; }
+  video { width: 100%; max-width: 340px; border-radius: 8px; background: #000; }
+  img.thumb { max-width: 340px; border-radius: 8px; border: 1px solid var(--line); }
+  pre { white-space: pre-wrap; margin: 0; font: inherit; }
+  .grid { display: grid; grid-template-columns: 340px 1fr; gap: 20px; }
+  @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="/ideas">Content pipeline</a>
+  <a href="/ideas">Ideas</a>
+  <a href="/agents">Agents</a>
+</header>
+<main>{% block content %}{% endblock %}</main>
+</body>
+</html>

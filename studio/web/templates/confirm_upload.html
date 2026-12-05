@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Confirm upload · {{ idea.title }}{% endblock %}
+{% block content %}
+<p class="muted"><a href="/ideas/{{ idea.id }}">← {{ idea.title }}</a></p>
+<h1>Confirm upload</h1>
+<p class="muted">Video v{{ video.version }} · details v{{ details.version }}</p>
+
+<div class="grid" style="margin-top:16px">
+  <div>
+    <video src="{{ media_url(video.video_path) }}" controls playsinline></video>
+    <p><img class="thumb" src="{{ media_url(details.thumbnail_path) }}" alt="Thumbnail"></p>
+  </div>
+  <div class="card" style="margin-top:0">
+    <label style="margin-top:0">Title</label><div><b>{{ details.title }}</b></div>
+    <label>Description</label><pre>{{ details.description }}</pre>
+    <label>Tags</label><div>{{ details.tags|join(', ') }}</div>
+    <label>Hashtags</label><div>{{ details.hashtags|join(' ') }}</div>
+  </div>
+</div>
+
+<form method="post" action="/ideas/{{ idea.id }}/review" class="card">
+  <label>Publish at (your local time; leave empty to publish right away)</label>
+  <input type="datetime-local" name="publish_at" style="max-width:260px">
+  <p><button name="action" value="upload" class="primary">Upload</button></p>
+</form>
+{% endblock %}

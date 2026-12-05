@@ -21,7 +21,8 @@ idea (new) ─execute─▶ worker makes video draft ⇄ review/feedback ─appr
 | `studio/agents.py` | `ClaudeCodeRunner`: runs/resumes Claude Code sessions |
 | `studio/graph.py` | the per-idea LangGraph workflow |
 | `studio/pipeline.py` | execute / respond / pending: what the API and CLI call |
-| `studio/cli.py` | terminal driver until the web app exists |
+| `studio/web/` | FastAPI app + plain HTML templates; agent runs happen in background threads |
+| `studio/cli.py` | terminal driver |
 
 ## Run
 
@@ -29,8 +30,11 @@ idea (new) ─execute─▶ worker makes video draft ⇄ review/feedback ─appr
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m pytest -q
 
-.venv/bin/python -m studio.cli add "My idea" --summary "..." --source https://...
-.venv/bin/python -m studio.cli execute 1
+# web app on http://localhost:8000
+.venv/bin/uvicorn studio.web.app:create_app --factory --reload
 ```
+
+Pressing **Execute** or **Send feedback** starts the agent in the background (max 2 at once);
+the idea page refreshes itself until the next draft is ready.
 
 `STUDIO_TOOLS_DIR` points at the folder with the video-making scripts and guides (default `~/coding/try-clipping`).

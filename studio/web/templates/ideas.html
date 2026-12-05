@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Ideas{% endblock %}
+{% block content %}
+<h1>Ideas</h1>
+
+<form method="get" class="row" style="margin:12px 0">
+  <select name="status" onchange="this.form.submit()">
+    <option value="">All statuses</option>
+    {% for s in statuses %}<option value="{{ s }}" {% if s == status %}selected{% endif %}>{{ s }}</option>{% endfor %}
+  </select>
+</form>
+
+<table>
+  <tr><th>#</th><th>Title</th><th>Status</th><th>From</th><th>Created</th></tr>
+  {% for i in ideas %}
+  <tr>
+    <td>{{ i.id }}</td>
+    <td><a href="/ideas/{{ i.id }}">{{ i.title }}</a></td>
+    <td>
+      <span class="pill {{ i.status }}">{{ i.status }}</span>
+      {% if i.id in running %}<span class="pill working">agent working</span>{% endif %}
+    </td>
+    <td>{{ i.origin }}</td>
+    <td class="muted">{{ i.created_at[:16].replace('T', ' ') }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="5" class="muted">No ideas yet. Add one below.</td></tr>
+  {% endfor %}
+</table>
+
+<div class="card">
+  <h2 style="margin-top:0">Add an idea</h2>
+  <form method="post" action="/ideas">
+    <label>Title</label><input type="text" name="title" required>
+    <label>Summary</label><textarea name="summary"></textarea>
+    <label>Angle</label><input type="text" name="angle">
+    <label>Sources (one URL per line)</label><textarea name="sources"></textarea>
+    <label>My notes for the agent</label><textarea name="my_notes"></textarea>
+    <p><button class="primary">Add idea</button></p>
+  </form>
+</div>
+{% endblock %}

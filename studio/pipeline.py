@@ -38,6 +38,11 @@ class Pipeline:
         self.graph.invoke(Command(resume=decision), thread_config(idea_id))
         return self.pending(idea_id)
 
+    def retry(self, idea_id: int) -> dict[str, Any] | None:
+        """Re-run the step that failed last time (e.g. the agent errored), from its checkpoint."""
+        self.graph.invoke(None, thread_config(idea_id))
+        return self.pending(idea_id)
+
     def pending(self, idea_id: int) -> dict[str, Any] | None:
         """What the idea is waiting on you for, if anything."""
         snapshot = self.graph.get_state(thread_config(idea_id))

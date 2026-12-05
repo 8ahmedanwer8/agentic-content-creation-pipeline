@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% set refresh = working %}
+{% block title %}{{ idea.title }}{% endblock %}
+{% block content %}
+<p class="muted"><a href="/ideas">← Ideas</a></p>
+<h1>{{ idea.title }}</h1>
+<div class="row">
+  <span class="pill {{ idea.status }}">{{ idea.status }}</span>
+  <span class="muted">#{{ idea.id }} · from {{ idea.origin }} · created {{ idea.created_at[:16].replace('T', ' ') }}</span>
+  {% if agent %}<span class="muted">· worker <a href="/agents">#{{ agent.id }}</a> <span class="pill {{ agent.status }}">{{ agent.status }}</span></span>{% endif %}
+</div>
+
+{% if working %}
+  <div class="banner work">Agent is working on this. This page refreshes itself.</div>
+{% elif error %}
+  <div class="banner err"><b>Last run failed:</b> {{ error }}
+    <form method="post" action="/ideas/{{ idea.id }}/retry" style="margin-top:8px"><button>Retry</button></form>
+  </div>
+{% elif pending and idea.status != 'paused' %}
+  <div class="banner wait">
+    Waiting on you:
+    {% if pending.type == 'video_review' %}<b>review the video draft</b>
+    {% elif pending.type == 'details_review' %}<b>review the upload details</b>
+    {% else %}<b>confirm the upload</b>{% endif %}
+    &nbsp;<a href="/ideas/{{ idea.id }}/review"><button class="primary">Open review</button></a>
+  </div>
+{% endif %}
+
+<div class="row" style="margin:12px 0">
+  {% if idea.status == 'new' and not working %}
+    <form method="post" action="/ideas/{{ idea.id }}/execute"><button class="primary">Execute</button></form>
+  {% endif %}
+  {% if not working and idea.status not in ['uploaded', 'rejected'] %}
+    {% if idea.status == 'paused' %}
+      <form method="post" action="/ideas/{{ idea.id }}/resume"><button>Resume</button></form>
+    {% else %}
+      <form method="post" action="/ideas/{{ idea.id }}/pause"><button>Pause</button></form>
+    {% endif %}
+    <form method="post" action="/ideas/{{ idea.id }}/reject" onsubmit="return confirm('Reject this idea?')"><button class="danger">Reject</button></form>
+  {% endif %}
+</div>
+
+<div class="card">
+  {% if idea.summary %}<label>Summary</label><pre>{{ idea.summary }}</pre>{% endif %}
+  {% if idea.angle %}<label>Angle</label><pre>{{ idea.angle }}</pre>{% endif %}
+  {% if idea.plan %}<label>Plan</label><pre>{{ idea.plan }}</pre>{% endif %}
+  {% if idea.sources %}<label>Sources</label>
+    {% for s in idea.sources %}<div><a href="{{ s }}" target="_blank" rel="noopener">{{ s }}</a></div>{% endfor %}
+  {% endif %}
+  <form method="post" action="/ideas/{{ idea.id }}/notes">
+    <label>My notes for the agent</label>
+    <textarea name="my_notes">{{ idea.my_notes }}</textarea>
+    <p><button>Save notes</button></p>
+  </form>
+</div>
+
+{% if video_drafts %}
+<h2>Video drafts</h2>
+<table>
+  <tr><th>Version</th><th>Status</th><th>Agent notes</th><th>My feedback</th><th></th></tr>
+  {% for d in video_drafts|reverse %}
+  <tr>
+    <td>v{{ d.version }}</td>
+    <td><span class="pill {{ d.status }}">{{ d.status }}</span></td>
+    <td><pre>{{ d.agent_notes|truncate(300) }}</pre></td>
+    <td><pre>{{ d.my_feedback }}</pre></td>
+    <td><a href="{{ media_url(d.video_path) }}" target="_blank">video</a></td>
+  </tr>
+  {% endfor %}
+</table>
+{% endif %}
+
+{% if details_drafts %}
+<h2>Upload details drafts</h2>
+<table>
+  <tr><th>Version</th><th>Status</th><th>Title</th><th>My feedback</th><th></th></tr>
+  {% for d in details_drafts|reverse %}
+  <tr>
+    <td>v{{ d.version }}</td>
+    <td><span class="pill {{ d.status }}">{{ d.status }}</span></td>
+    <td>{{ d.title }}</td>
+    <td><pre>{{ d.my_feedback }}</pre></td>
+    <td><a href="{{ media_url(d.thumbnail_path) }}" target="_blank">thumbnail</a></td>
+  </tr>
+  {% endfor %}
+</table>
+{% endif %}
+
+{% if upload %}
+<h2>Upload</h2>
+<div class="card">
+  <span class="pill {{ upload.status }}">{{ upload.status }}</span>
+  {% if upload.publish_at %}<span class="muted">publishes {{ upload.publish_at }}</span>{% endif %}
+  {% if upload.youtube_video_id %}· <a href="https://youtu.be/{{ upload.youtube_video_id }}" target="_blank">youtu.be/{{ upload.youtube_video_id }}</a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

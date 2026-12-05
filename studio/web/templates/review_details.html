@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Review details · {{ idea.title }}{% endblock %}
+{% block content %}
+<p class="muted"><a href="/ideas/{{ idea.id }}">← {{ idea.title }}</a></p>
+<h1>Upload details v{{ draft.version }}</h1>
+
+<div class="grid" style="margin-top:16px">
+  <div><img class="thumb" src="{{ media_url(draft.thumbnail_path) }}" alt="Thumbnail"></div>
+  <div class="card" style="margin-top:0">
+    <label style="margin-top:0">Title</label><div><b>{{ draft.title }}</b></div>
+    <label>Description</label><pre>{{ draft.description }}</pre>
+    <label>Tags</label><div>{{ draft.tags|join(', ') }}</div>
+    <label>Hashtags</label><div>{{ draft.hashtags|join(' ') }}</div>
+    <label>Agent notes</label><pre>{{ draft.agent_notes }}</pre>
+  </div>
+</div>
+
+<form method="post" action="/ideas/{{ idea.id }}/review" class="card">
+  <label>Feedback</label>
+  <textarea name="feedback" placeholder="Title, description, tags, thumbnail: what should change?"></textarea>
+  <p class="row">
+    <button name="action" value="feedback">Send feedback</button>
+    <button name="action" value="approve" class="primary">Approve details</button>
+  </p>
+</form>
+{% endblock %}
