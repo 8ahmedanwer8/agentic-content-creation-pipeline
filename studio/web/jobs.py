@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 import threading
 from concurrent.futures import Future, ThreadPoolExecutor
-from typing import Callable
+from typing import Callable, Hashable
 
 log = logging.getLogger("studio.jobs")
 
@@ -21,30 +21,30 @@ class Busy(RuntimeError):
 class Jobs:
     def __init__(self, max_workers: int = 5):
         self._pool = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="agent")
-        self._futures: dict[int, Future] = {}
-        self._errors: dict[int, str] = {}
+        self._futures: dict[Hashable, Future] = {}
+        self._errors: dict[Hashable, str] = {}
         self._lock = threading.Lock()
 
-    def submit(self, idea_id: int, fn: Callable[[], object]) -> None:
+    def submit(self, key: Hashable, fn: Callable[[], object]) -> None:
         with self._lock:
-            if self.is_running(idea_id):
-                raise Busy(f"idea {idea_id} already has a job running")
-            self._errors.pop(idea_id, None)
-            self._futures[idea_id] = self._pool.submit(self._wrap, idea_id, fn)
+            if self.is_running(key):
+                raise Busy(f"job {key!r} is already running")
+            self._errors.pop(key, None)
+            self._futures[key] = self._pool.submit(self._wrap, key, fn)
 
-    def _wrap(self, idea_id: int, fn: Callable[[], object]) -> None:
+    def _wrap(self, key: Hashable, fn: Callable[[], object]) -> None:
         try:
             fn()
-        except Exception as e:  # surfaced on the idea page
-            log.exception("job for idea %s failed", idea_id)
-            self._errors[idea_id] = f"{type(e).__name__}: {e}"
+        except Exception as e:  # surfaced in the web UI
+            log.exception("job %r failed", key)
+            self._errors[key] = f"{type(e).__name__}: {e}"
 
-    def is_running(self, idea_id: int) -> bool:
-        fut = self._futures.get(idea_id)
+    def is_running(self, key: Hashable) -> bool:
+        fut = self._futures.get(key)
         return fut is not None and not fut.done()
 
-    def error(self, idea_id: int) -> str | None:
-        return self._errors.get(idea_id)
+    def error(self, key: Hashable) -> str | None:
+        return self._errors.get(key)
 
     def wait_all(self) -> None:
         """For tests: block until every submitted job has finished."""

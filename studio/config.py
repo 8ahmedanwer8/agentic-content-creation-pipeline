@@ -9,6 +9,7 @@ DB_PATH = Path(os.environ.get("STUDIO_DB", DATA_DIR / "studio.db"))
 CHECKPOINT_DB_PATH = Path(os.environ.get("STUDIO_CHECKPOINT_DB", DATA_DIR / "checkpoints.db"))
 MEDIA_ROOT = Path(os.environ.get("STUDIO_MEDIA", DATA_DIR / "media"))
 SECRETS_DIR = Path(os.environ.get("STUDIO_SECRETS_DIR", ROOT / "secrets"))
+LOCAL_TOOLS_DIR = ROOT / "tools"
 
 # Concurrency limits for background agent runs.
 MAX_WORKERS = int(os.environ.get("STUDIO_MAX_WORKERS", "5"))

@@ -1,7 +1,27 @@
 {% extends "base.html" %}
+{% set refresh = daily_running or custom_running %}
 {% block title %}Ideas{% endblock %}
 {% block content %}
-<h1>Ideas</h1>
+<div class="row" style="justify-content:space-between; margin-bottom:8px">
+  <h1>Ideas</h1>
+  <form method="post" action="/discovery/run" class="row">
+    <button class="primary" {% if daily_running %}disabled{% endif %}>
+      {% if daily_running %}Discovery running…{% else %}Run discovery{% endif %}
+    </button>
+  </form>
+</div>
+
+{% if daily_running %}
+  <div class="banner work">Daily discovery scout is searching for new ideas. This page refreshes itself.</div>
+{% elif daily_error %}
+  <div class="banner err"><b>Discovery failed:</b> {{ daily_error }}</div>
+{% endif %}
+
+{% if custom_running %}
+  <div class="banner work">Custom idea scout is researching your topic. This page refreshes itself.</div>
+{% elif custom_error %}
+  <div class="banner err"><b>Custom idea research failed:</b> {{ custom_error }}</div>
+{% endif %}
 
 <form method="get" class="row" style="margin:12px 0">
   <select name="status" onchange="this.form.submit()">
@@ -24,19 +44,30 @@
     <td class="muted">{{ i.created_at[:16].replace('T', ' ') }}</td>
   </tr>
   {% else %}
-  <tr><td colspan="5" class="muted">No ideas yet. Add one below.</td></tr>
+  <tr><td colspan="5" class="muted">No ideas yet. Run discovery or add one below.</td></tr>
   {% endfor %}
 </table>
 
 <div class="card">
-  <h2 style="margin-top:0">Add an idea</h2>
+  <h2 style="margin-top:0">Explore a custom idea</h2>
+  <p class="muted" style="margin-top:0">Give the custom scout a rough topic and it will research angles, plans, and sources for you.</p>
+  <form method="post" action="/discovery/explore">
+    <textarea name="topic" placeholder="e.g. Check if players found any new Vice City map Easter eggs or leaks today" required></textarea>
+    <p><button class="primary" {% if custom_running %}disabled{% endif %}>
+      {% if custom_running %}Researching…{% else %}Explore with scout{% endif %}
+    </button></p>
+  </form>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">Add an idea manually</h2>
   <form method="post" action="/ideas">
     <label>Title</label><input type="text" name="title" required>
     <label>Summary</label><textarea name="summary"></textarea>
     <label>Angle</label><input type="text" name="angle">
     <label>Sources (one URL per line)</label><textarea name="sources"></textarea>
     <label>My notes for the agent</label><textarea name="my_notes"></textarea>
-    <p><button class="primary">Add idea</button></p>
+    <p><button>Add idea</button></p>
   </form>
 </div>
 {% endblock %}

@@ -14,8 +14,8 @@ from fastapi import Depends, FastAPI, Form, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
-from studio import config, db, repo
-from studio.agents import ClaudeCodeRunner
+from studio import config, db, discovery, repo
+from studio.agents import SCOUT_TOOLS, ClaudeCodeRunner
 from studio.pipeline import Pipeline, open_checkpointer
 from studio.web.jobs import Busy, Jobs
 
@@ -29,16 +29,20 @@ def not_wired_upload(conn, upload_row):
 
 
 def create_app(*, db_path=None, checkpoint_path=None, media_root=None, runner=None,
-               upload_fn=None, max_workers: int | None = None) -> FastAPI:
+               scout_runner=None, upload_fn=None, max_workers: int | None = None,
+               max_scouts: int | None = None) -> FastAPI:
     db_path = db_path or config.DB_PATH
     media_root = Path(media_root or config.MEDIA_ROOT)
     runner = runner or ClaudeCodeRunner(add_dirs=[config.TOOLS_DIR])
+    scout_runner = scout_runner or ClaudeCodeRunner(allowed_tools=SCOUT_TOOLS, add_dirs=[config.LOCAL_TOOLS_DIR])
     upload_fn = upload_fn or not_wired_upload
     saver = open_checkpointer(Path(checkpoint_path or config.CHECKPOINT_DB_PATH))
     jobs = Jobs(max_workers=max_workers if max_workers is not None else config.MAX_WORKERS)
+    scout_jobs = Jobs(max_workers=max_scouts if max_scouts is not None else config.MAX_SCOUTS)
 
     app = FastAPI(title="Content pipeline")
     app.state.jobs = jobs
+    app.state.scout_jobs = scout_jobs
 
     def get_conn():
         conn = db.connect(db_path)
@@ -62,6 +66,18 @@ def create_app(*, db_path=None, checkpoint_path=None, media_root=None, runner=No
             jobs.submit(idea_id, job)
         except Busy:
             raise HTTPException(409, "An agent is already working on this idea")
+
+    def run_scout_in_background(slot: str, action) -> None:
+        def job():
+            conn = db.connect(db_path)
+            try:
+                action(conn)
+            finally:
+                conn.close()
+        try:
+            scout_jobs.submit(slot, job)
+        except Busy:
+            raise HTTPException(409, f"The {slot} scout is already running")
 
     def media_url(path: str | None) -> str | None:
         if not path:
@@ -90,7 +106,27 @@ def create_app(*, db_path=None, checkpoint_path=None, media_root=None, runner=No
     def ideas_page(request: Request, status: str | None = None, conn=Depends(get_conn)):
         ideas = repo.list_ideas(conn, status or None)
         return render(request, "ideas.html", ideas=ideas, status=status or "",
-                      statuses=list(repo.IDEA_TRANSITIONS), running={i["id"] for i in ideas if jobs.is_running(i["id"])})
+                      statuses=list(repo.IDEA_TRANSITIONS),
+                      running={i["id"] for i in ideas if jobs.is_running(i["id"])},
+                      daily_running=scout_jobs.is_running("daily"),
+                      custom_running=scout_jobs.is_running("custom"),
+                      daily_error=scout_jobs.error("daily"),
+                      custom_error=scout_jobs.error("custom"))
+
+    @app.post("/discovery/run")
+    def trigger_discovery(hours: int = Form(24)):
+        run_scout_in_background("daily", lambda conn: discovery.run_discovery(
+            conn, scout_runner, media_root=media_root, hours=hours))
+        return RedirectResponse("/ideas", status_code=303)
+
+    @app.post("/discovery/explore")
+    def trigger_explore(topic: str = Form(...)):
+        topic = topic.strip()
+        if not topic:
+            raise HTTPException(400, "Enter a topic to explore")
+        run_scout_in_background("custom", lambda conn: discovery.explore_idea(
+            conn, scout_runner, topic, media_root=media_root))
+        return RedirectResponse("/ideas", status_code=303)
 
     @app.post("/ideas")
     def create_idea(title: str = Form(...), summary: str = Form(""), angle: str = Form(""),

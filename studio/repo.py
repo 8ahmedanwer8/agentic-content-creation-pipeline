@@ -109,11 +109,19 @@ def resume_idea(conn, idea_id: int) -> str:
 
 # ---- agents ------------------------------------------------------------------
 
-def create_agent(conn, role: str, replaces_agent_id: int | None = None) -> int:
+def create_agent(conn, role: str, replaces_agent_id: int | None = None, label: str = "") -> int:
     with conn:
-        cur = conn.execute("INSERT INTO agents (role, replaces_agent_id) VALUES (?, ?)",
-                           (role, replaces_agent_id))
+        cur = conn.execute("INSERT INTO agents (role, label, replaces_agent_id) VALUES (?, ?, ?)",
+                           (role, label, replaces_agent_id))
     return cur.lastrowid
+
+
+def get_active_scout(conn, label: str) -> dict[str, Any] | None:
+    return _row(conn.execute(
+        "SELECT * FROM agents WHERE role = 'scout' AND label = ? AND status != 'retired'"
+        " ORDER BY id DESC LIMIT 1",
+        (label,),
+    ).fetchone())
 
 
 def get_agent(conn, agent_id: int) -> dict[str, Any] | None:
@@ -149,7 +157,7 @@ def refresh_agent(conn, agent_id: int) -> int:
     old = get_agent(conn, agent_id)
     if old is None:
         raise KeyError(agent_id)
-    new_id = create_agent(conn, old["role"], replaces_agent_id=agent_id)
+    new_id = create_agent(conn, old["role"], replaces_agent_id=agent_id, label=old.get("label", ""))
     with conn:
         conn.execute("UPDATE agents SET status = 'retired' WHERE id = ?", (agent_id,))
         conn.execute(f"UPDATE ideas SET worker_agent_id = ?, updated_at = {NOW} WHERE worker_agent_id = ?",

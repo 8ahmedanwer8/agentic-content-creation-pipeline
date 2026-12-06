@@ -57,3 +57,47 @@ It must contain:
   - upload.json    : {{"title": str, "description": str, "tags": [str], "hashtags": [str]}}
   - notes.md       : your reasoning, open questions
 Finish by replying with a one-paragraph summary."""
+
+
+def _existing_block(existing_titles: list[str]) -> str:
+    if not existing_titles:
+        return "(none yet)"
+    return "\n".join(f"- {t}" for t in existing_titles[:50])
+
+
+def daily_discovery(output_file: Path, existing_titles: list[str], tools_dir: Path, hours: int = 24) -> str:
+    return f"""You are the daily discovery scout for a GTA 6 YouTube Shorts channel.
+Find 3 to 5 strong, fresh YouTube Shorts ideas from the past {hours} hours.
+
+Research tools available in {tools_dir}:
+  - YouTube discovery: python3 {tools_dir}/discover.py --hours {hours} --channels {tools_dir}/channels.csv
+  - WebSearch / WebFetch for recent GTA 6 news, Reddit threads, and X/Twitter buzz
+
+Existing ideas already in the queue (do NOT duplicate these):
+{_existing_block(existing_titles)}
+
+Write your ideas as a JSON array to: {output_file}
+Each item must have:
+  {{"title": str, "summary": str, "angle": str, "plan": str, "sources": [str]}}
+Finish by replying with a short summary of what you found."""
+
+
+def explore_custom_idea(topic: str, output_file: Path, existing_titles: list[str], tools_dir: Path) -> str:
+    return f"""You are the custom idea scout for a GTA 6 YouTube Shorts channel.
+The channel owner wants you to research this topic/idea and turn it into 1 to 3 concrete,
+ready-to-make YouTube Shorts ideas:
+
+Topic:
+{topic}
+
+Research tools available in {tools_dir}:
+  - YouTube discovery: python3 {tools_dir}/discover.py --hours 72 --channels {tools_dir}/channels.csv
+  - WebSearch / WebFetch to verify facts, find clips/sources, and check what's already been covered
+
+Existing ideas already in the queue (do NOT duplicate these):
+{_existing_block(existing_titles)}
+
+Write your researched ideas as a JSON array to: {output_file}
+Each item must have:
+  {{"title": str, "summary": str, "angle": str, "plan": str, "sources": [str]}}
+Finish by replying with a short summary of what you found."""

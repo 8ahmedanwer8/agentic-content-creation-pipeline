@@ -4,6 +4,7 @@
 CREATE TABLE agents (
     id                INTEGER PRIMARY KEY,
     role              TEXT NOT NULL CHECK (role IN ('scout', 'worker')),
+    label             TEXT NOT NULL DEFAULT '', -- e.g. 'daily', 'custom' for scouts
     session_id        TEXT UNIQUE,              -- Claude Code session; set after the first run
     replaces_agent_id INTEGER REFERENCES agents(id),
     status            TEXT NOT NULL DEFAULT 'idle'

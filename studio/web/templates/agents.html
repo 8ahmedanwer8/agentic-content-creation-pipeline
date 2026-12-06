@@ -7,7 +7,7 @@
   {% for a in agents %}
   <tr>
     <td>{{ a.id }}{% if a.replaces_agent_id %} <span class="muted">(replaces #{{ a.replaces_agent_id }})</span>{% endif %}</td>
-    <td>{{ a.role }}</td>
+    <td>{{ a.role }}{% if a.label %} <span class="muted">({{ a.label }})</span>{% endif %}</td>
     <td><span class="pill {{ a.status }}">{{ a.status }}</span></td>
     <td class="muted">{% if a.context_window %}{{ (a.context_tokens // 1000) }}k / {{ (a.context_window // 1000) }}k ({{ (a.context_tokens * 100 // a.context_window) }}%){% else %}—{% endif %}</td>
     <td>{% if a.id in by_agent %}<a href="/ideas/{{ by_agent[a.id].id }}">{{ by_agent[a.id].title }}</a>{% endif %}</td>

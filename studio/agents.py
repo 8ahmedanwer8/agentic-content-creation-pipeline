@@ -21,6 +21,11 @@ WORKER_TOOLS = [
     "Bash(yt-dlp *)", "Bash(ls *)", "Bash(mkdir *)", "Bash(cp *)", "Bash(mv *)",
 ]
 
+SCOUT_TOOLS = [
+    "Read", "Write", "Glob", "Grep", "WebSearch", "WebFetch",
+    "Bash(python *)", "Bash(python3 *)", "Bash(ls *)",
+]
+
 
 class AgentError(RuntimeError):
     pass

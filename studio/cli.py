@@ -1,5 +1,7 @@
 """Drive the pipeline from the terminal until the web app exists.
 
+    python -m studio.cli discover [--hours 24]       # run the daily discovery scout
+    python -m studio.cli explore "topic prompt"      # run the custom idea scout
     python -m studio.cli add "Title" --summary "..." --source URL --notes "..."
     python -m studio.cli list [--status new]
     python -m studio.cli execute ID                 # runs the worker until the first review
@@ -14,9 +16,9 @@ from __future__ import annotations
 import argparse
 import json
 
-from studio import db, repo
-from studio.agents import ClaudeCodeRunner
-from studio.config import TOOLS_DIR
+from studio import db, discovery, repo
+from studio.agents import SCOUT_TOOLS, ClaudeCodeRunner
+from studio.config import LOCAL_TOOLS_DIR, TOOLS_DIR
 from studio.pipeline import Pipeline, open_checkpointer
 
 
@@ -28,6 +30,8 @@ def not_wired_upload(conn, upload_row):
 def main() -> None:
     p = argparse.ArgumentParser(prog="studio")
     sub = p.add_subparsers(dest="cmd", required=True)
+    d = sub.add_parser("discover"); d.add_argument("--hours", type=int, default=24)
+    e = sub.add_parser("explore"); e.add_argument("topic")
     a = sub.add_parser("add"); a.add_argument("title"); a.add_argument("--summary", default="")
     a.add_argument("--angle", default=""); a.add_argument("--source", action="append", default=[])
     a.add_argument("--notes", default="")
@@ -40,6 +44,16 @@ def main() -> None:
     args = p.parse_args()
 
     conn = db.connect()
+    if args.cmd == "discover":
+        runner = ClaudeCodeRunner(allowed_tools=SCOUT_TOOLS, add_dirs=[LOCAL_TOOLS_DIR])
+        ids = discovery.run_discovery(conn, runner, hours=args.hours)
+        print(f"added {len(ids)} idea(s): {ids}")
+        return
+    if args.cmd == "explore":
+        runner = ClaudeCodeRunner(allowed_tools=SCOUT_TOOLS, add_dirs=[LOCAL_TOOLS_DIR])
+        ids = discovery.explore_idea(conn, runner, args.topic)
+        print(f"added {len(ids)} idea(s): {ids}")
+        return
     if args.cmd == "add":
         print(repo.create_idea(conn, title=args.title, summary=args.summary, angle=args.angle,
                                sources=args.source, my_notes=args.notes))
